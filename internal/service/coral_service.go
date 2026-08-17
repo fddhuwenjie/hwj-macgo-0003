@@ -430,7 +430,7 @@ func (s *CoralService) ListQuadratRisks(ctx context.Context, minimumRate float64
 				declined = true
 			}
 		}
-		if summary.SurvivalRate < minimumRate || declined {
+		if summary.SurvivalRate < minimumRate || declined || overdue {
 			risks = append(risks, QuadratRisk{
 				QuadratSurvival:    summary,
 				SurvivalDeclined:   declined,
