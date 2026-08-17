@@ -255,7 +255,7 @@ func (s *CoralService) RollbackTransplant(ctx context.Context, taskID, reason st
 		return err
 	}
 	// 更新任务
-	task.Status = domain.TaskStatusInProgress
+	task.Status = domain.TaskStatusRolledBack
 	task.RolledBackAt = &now
 	task.Reason = reason
 	if err := s.store.UpdateTask(ctx, task); err != nil {
