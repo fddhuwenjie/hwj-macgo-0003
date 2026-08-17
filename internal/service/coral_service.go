@@ -351,14 +351,14 @@ func (s *CoralService) ListQuadratsWithSurvivalRate(ctx context.Context) ([]Quad
 			if err != nil {
 				return nil, err
 			}
-			// 取存储返回的最后一条观察
+			// 以时间最新的有效观察为准；存储返回顺序不保证按时间排列
 			if len(obsList) == 0 {
-				// 没有观察记录，默认存活
+				// 没有观察记录的已移栽珊瑚按存活处理
 				alive++
 				continue
 			}
-			lastObs := obsList[len(obsList)-1]
-			if lastObs.Health == domain.HealthStatusAlive {
+			latest := latestObservation(obsList)
+			if latest.Health == domain.HealthStatusAlive {
 				alive++
 			}
 		}
@@ -414,7 +414,8 @@ func (s *CoralService) ListQuadratRisks(ctx context.Context, minimumRate float64
 				overdue = overdue || now.Sub(coral.UpdatedAt) > overdueAfter
 				continue
 			}
-			latest := observations[len(observations)-1]
+			// 以时间最新的有效观察为准；存储返回顺序不保证按时间排列
+			latest := latestObservation(observations)
 			if lastObservedAt == nil || latest.ObservedAt.After(*lastObservedAt) {
 				t := latest.ObservedAt
 				lastObservedAt = &t
@@ -452,4 +453,22 @@ func newID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// latestObservation 返回给定观察列表中 ObservedAt 最新的那条；
+// 列表为空时返回 nil。
+//
+// 汇总（存活率、风险）一律以时间最新的有效观察为准，
+// 不依赖存储的返回顺序——存储可能按插入倒序等任意顺序返回记录。
+func latestObservation(obs []*domain.Observation) *domain.Observation {
+	if len(obs) == 0 {
+		return nil
+	}
+	latest := obs[0]
+	for _, o := range obs[1:] {
+		if o.ObservedAt.After(latest.ObservedAt) {
+			latest = o
+		}
+	}
+	return latest
 }
