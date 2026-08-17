@@ -299,3 +299,40 @@ func TestRackCapacityIsAtomicUnderConcurrency(t *testing.T) {
 		t.Fatalf("expected exactly one placement, got %d", successes)
 	}
 }
+
+func TestRackCapacityIsIsolatedBetweenRacks(t *testing.T) {
+	ctx := context.Background()
+	svc, _ := newTestService()
+
+	rackA, err := svc.AddRack(ctx, "Rack-A", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rackB, err := svc.AddRack(ctx, "Rack-B", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coralA, err := svc.CreateCoral(ctx, "Acropora", 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coralB, err := svc.CreateCoral(ctx, "Acropora", 13)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.PlaceCoralInRack(ctx, coralA.ID, rackA.ID); err != nil {
+		t.Fatalf("place first coral in Rack-A: %v", err)
+	}
+	if err := svc.PlaceCoralInRack(ctx, coralB.ID, rackB.ID); err != nil {
+		t.Fatalf("empty Rack-B should accept its first coral even when Rack-A is full: %v", err)
+	}
+
+	stored, err := svc.GetCoral(ctx, coralB.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Status != domain.CoralStatusInRack || stored.RackID == nil || *stored.RackID != rackB.ID {
+		t.Fatalf("second coral not placed in Rack-B: %+v", stored)
+	}
+}

@@ -64,9 +64,6 @@ func (s *MemoryStore) ListCorals(ctx context.Context, filter domain.CoralFilter)
 		if filter.Status != "" && c.Status != filter.Status {
 			continue
 		}
-		if filter.RackID != nil && (c.RackID == nil || *c.RackID != *filter.RackID) {
-			continue
-		}
 		if filter.QuadratID != nil && (c.QuadratID == nil || *c.QuadratID != *filter.QuadratID) {
 			continue
 		}
