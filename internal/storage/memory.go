@@ -138,7 +138,7 @@ func (s *MemoryStore) ListQuadrats(ctx context.Context) ([]*domain.Quadrat, erro
 func (s *MemoryStore) AddObservation(ctx context.Context, obs *domain.Observation) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.observations[obs.CoralID] = append(s.observations[obs.CoralID], cloneObservation(obs))
+	s.observations[obs.CoralID] = append([]*domain.Observation{cloneObservation(obs)}, s.observations[obs.CoralID]...)
 	return nil
 }
 

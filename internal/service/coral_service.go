@@ -351,15 +351,12 @@ func (s *CoralService) ListQuadratsWithSurvivalRate(ctx context.Context) ([]Quad
 			if err != nil {
 				return nil, err
 			}
-			// 按时间排序，取最近观察
+			// 取存储返回的最后一条观察
 			if len(obsList) == 0 {
 				// 没有观察记录，默认存活
 				alive++
 				continue
 			}
-			sort.Slice(obsList, func(i, j int) bool {
-				return obsList[i].ObservedAt.Before(obsList[j].ObservedAt)
-			})
 			lastObs := obsList[len(obsList)-1]
 			if lastObs.Health == domain.HealthStatusAlive {
 				alive++
@@ -413,9 +410,6 @@ func (s *CoralService) ListQuadratRisks(ctx context.Context, minimumRate float64
 			if err != nil {
 				return nil, err
 			}
-			sort.Slice(observations, func(i, j int) bool {
-				return observations[i].ObservedAt.Before(observations[j].ObservedAt)
-			})
 			if len(observations) == 0 {
 				overdue = overdue || now.Sub(coral.UpdatedAt) > overdueAfter
 				continue

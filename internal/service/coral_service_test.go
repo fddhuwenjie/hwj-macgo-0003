@@ -299,3 +299,43 @@ func TestRackCapacityIsAtomicUnderConcurrency(t *testing.T) {
 		t.Fatalf("expected exactly one placement, got %d", successes)
 	}
 }
+
+func TestLatestObservationDrivesSurvivalAndRisk(t *testing.T) {
+	ctx := context.Background()
+	svc, clock := newTestService()
+
+	quadrat, _ := svc.AddQuadrat(ctx, "变化样方", "Acropora", 10, 15)
+	rack, _ := svc.AddRack(ctx, "Rack", 1)
+	coral, _ := svc.CreateCoral(ctx, "Acropora", 12)
+	_ = svc.PlaceCoralInRack(ctx, coral.ID, rack.ID)
+	task, _ := svc.CreateTransplantTask(ctx, coral.ID, quadrat.ID)
+	_ = svc.CompleteTransplant(ctx, task.ID)
+
+	aliveAt := clock.t.Add(-2 * time.Hour)
+	deadAt := clock.t.Add(-time.Hour)
+	if _, err := svc.AddObservationAt(ctx, coral.ID, "observer", 12, domain.HealthStatusAlive, aliveAt, "状态正常"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddObservationAt(ctx, coral.ID, "observer", 12, domain.HealthStatusDead, deadAt, "确认死亡"); err != nil {
+		t.Fatal(err)
+	}
+
+	summaries, err := svc.ListQuadratsWithSurvivalRate(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(summaries) != 1 || summaries[0].SurvivalRate != 0 || summaries[0].AliveCount != 0 {
+		t.Fatalf("latest dead observation must produce 0%% survival, got %+v", summaries)
+	}
+
+	risks, err := svc.ListQuadratRisks(ctx, 80, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(risks) != 1 || !risks[0].SurvivalDeclined {
+		t.Fatalf("latest dead observation must mark survival decline, got %+v", risks)
+	}
+	if risks[0].LastObservedAt == nil || !risks[0].LastObservedAt.Equal(deadAt) {
+		t.Fatalf("risk must report latest observation %s, got %+v", deadAt, risks[0].LastObservedAt)
+	}
+}
